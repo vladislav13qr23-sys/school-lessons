@@ -1172,25 +1172,24 @@ window.addEventListener('message',function(e){
     else if(d.cmd==='export'){try{send({type:'export',dataURL:cv.toDataURL('image/png')});}catch(err){send({type:'error',message:'export: '+err.message});}}
   }
 });
-
 /* ============================================================================
-   AvoSchool · РЕАЛИСТИЧНЫЙ РЕЖИМ «ИЗ ЖИЗНИ»  (модуль к index.html)
+   AvoSchool · РЕАЛИСТИЧНЫЙ РЕЖИМ «ИЗ ЖИЗНИ»  (ред. 2 — исправлено)
 
-   КУДА ВСТАВИТЬ — одно место, больше в файле ничего менять не нужно:
-     index.html → <template id="widgetSrc"> → <script> → внутри (function(){...})
-     найти строку near the end:
-         buildPresets();resize();sync();paintReadouts();requestAnimationFrame(loop);
-     и вставить ВЕСЬ этот блок ПЕРЕД ней.
+   КУДА ВСТАВИТЬ: index.html → <template id="widgetSrc"> → <script> → внутри IIFE,
+   ПЕРЕД строкой:
+       buildPresets();resize();sync();paintReadouts();requestAnimationFrame(loop);
+   Если блок ред.1 уже вставлен — ЗАМЕНИТЬ его целиком этим.
 
-   ЧТО ДЕЛАЕТ
-     • добавляет в верхнюю панель виджета кнопку «Реалистично» (рядом с Учебник/Из жизни);
-     • включает подробенную векторную отрисовку всех пяти реальных объектов;
-     • кнопка сама переключает в режим «Из жизни»; повторное нажатие — обратно к схеме;
-     • перетаскивание мышью/пальцем, векторы, предел, журнал, PNG, seed — работают как раньше;
-     • состояние real добавлено в state() и setState({realistic:true|false}).
-
-   ЗАВИСИМОСТИ (уже есть в виджете): ctx, W, HR, HITS, S, P, C, MONO,
-     rr, txt, arrow, fmt, nice, disp, xDisp, over, act, sync, showEvent, drag.
+   ИСПРАВЛЕНО ПО ЗАМЕЧАНИЯМ
+     1. Ручка: корпус, окно разреза, клип и стержень НЕПОДВИЖНЫ.
+        Двигаются только кнопка, толкатель, палец и сама пружина внутри окна.
+     2. Батут: ступни приклеены к реальной точке полотна (середина кривой Безье),
+        человек проседает вместе с полотном, добавлена контактная тень и подгиб колен.
+     3. Эспандер: полноценная кисть — ладонь, четыре пальца с фалангами, суставами
+        и ногтями, большой палец поверх ручки.
+     4. Авто: ход стойки ограничен долей её длины, пружина имеет минимальную
+        длину связывания витков и НЕ ИСЧЕЗАЕТ при полном сжатии; добавлен отбойник.
+     5. Динамометр — без изменений.
    ========================================================================== */
 (function () {
   'use strict';
@@ -1226,7 +1225,6 @@ window.addEventListener('message',function(e){
     ctx.fillStyle = rg(cx, cy, R, [[0, 'rgba(0,0,0,' + a + ')'], [.55, 'rgba(0,0,0,' + a * .5 + ')'], [1, 'rgba(0,0,0,0)']]);
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill(); ctx.restore();
   }
-  /* объёмный металлический корпус */
   function metal(x, y, w, h, r, base, horiz) {
     rr(ctx, x, y, w, h, r);
     ctx.fillStyle = horiz
@@ -1257,11 +1255,10 @@ window.addEventListener('message',function(e){
     ctx.beginPath(); ctx.moveTo(cx - r * .55, cy); ctx.lineTo(cx + r * .55, cy); ctx.stroke();
     ctx.lineCap = 'round';
   }
-  /* настоящая витая пружина: виток за витком, с ближней и дальней стороной */
   function helix(ax, ay, bx, by, rad, coils, lw, hot) {
-    var dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); if (L < 7) return;
+    var dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); if (L < 5) return;
     var ux = dx / L, uy = dy / L, px = -uy, py = ux;
-    var lead = Math.min(L * .12, 9), body = L - 2 * lead;
+    var lead = Math.min(L * .10, 8), body = L - 2 * lead;
     var dark = hot ? '#4d1a20' : '#1d2b25', mid = hot ? '#a53a45' : '#4f6d60', lite = hot ? '#ffc2c6' : '#e2f2e8';
     ctx.lineCap = 'round';
     ctx.strokeStyle = mix(dark, mid, .55); ctx.lineWidth = lw * .9;
@@ -1309,21 +1306,48 @@ window.addEventListener('message',function(e){
     }
     ctx.restore();
   }
-  function human(cx, feetY, h, tint) {
-    var hr = h * .12, hip = feetY - h * .46, sh = feetY - h * .78;
-    shadow(cx, feetY + 3, h * .26, h * .05, .45);
+
+  /* палец: две фаланги, суставная складка, ноготь, блик */
+  function finger(sx, sy, ex, ey, w, bend, nail) {
+    var mx = (sx + ex) / 2, my = (sy + ey) / 2 + bend;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = lg(sx, sy - w, sx, sy + w, [[0, '#f7ddb9'], [.45, '#ddb083'], [1, '#a3703f']]);
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.24)'; ctx.lineWidth = w * .26;
+    ctx.beginPath(); ctx.moveTo(sx, sy - w * .24); ctx.quadraticCurveTo(mx, my - w * .24, ex, ey - w * .24); ctx.stroke();
+    ctx.strokeStyle = 'rgba(120,78,40,.42)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(mx - w * .10, my - w * .42); ctx.lineTo(mx - w * .10, my + w * .42); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, sy, w * .52, 0, 6.2832);
+    ctx.fillStyle = 'rgba(226,178,132,.55)'; ctx.fill();
+    if (nail) {
+      ctx.fillStyle = 'rgba(250,236,220,.95)';
+      ctx.beginPath(); ctx.ellipse(ex, ey, w * .30, w * .40, 0, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,105,60,.55)'; ctx.lineWidth = .8; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      ctx.beginPath(); ctx.ellipse(ex - w * .08, ey - w * .12, w * .10, w * .16, 0, 0, 6.2832); ctx.fill();
+    }
+  }
+  function human(cx, feetY, h, tint, crouch) {
+    var cr = crouch || 0;
+    var hr = h * .12, hip = feetY - h * (.46 - cr * .05), sh = feetY - h * (.78 - cr * .08);
+    var kneeX = h * (.10 + cr * .05);
     ctx.strokeStyle = mix(tint, '#000000', .45); ctx.lineWidth = h * .085; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(cx - h * .05, hip); ctx.lineTo(cx - h * .10, feetY - h * .04);
-    ctx.moveTo(cx + h * .05, hip); ctx.lineTo(cx + h * .11, feetY - h * .04); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - h * .05, hip); ctx.lineTo(cx - kneeX, (hip + feetY) / 2); ctx.lineTo(cx - h * .10, feetY - h * .04);
+    ctx.moveTo(cx + h * .05, hip); ctx.lineTo(cx + kneeX, (hip + feetY) / 2); ctx.lineTo(cx + h * .11, feetY - h * .04);
+    ctx.stroke();
     ctx.fillStyle = '#20301c';
-    rr(ctx, cx - h * .17, feetY - h * .05, h * .14, h * .05, 2); ctx.fill();
-    rr(ctx, cx + h * .04, feetY - h * .05, h * .14, h * .05, 2); ctx.fill();
+    rr(ctx, cx - h * .18, feetY - h * .05, h * .15, h * .05, 2); ctx.fill();
+    rr(ctx, cx + h * .04, feetY - h * .05, h * .15, h * .05, 2); ctx.fill();
     rr(ctx, cx - h * .13, sh, h * .26, hip - sh + h * .04, h * .06);
     ctx.fillStyle = lg(cx - h * .13, sh, cx + h * .13, hip, [[0, mix(tint, '#ffffff', .30)], [.5, tint], [1, mix(tint, '#000000', .35)]]);
     ctx.fill();
     ctx.strokeStyle = mix(tint, '#ffffff', .35); ctx.lineWidth = h * .07;
-    ctx.beginPath(); ctx.moveTo(cx - h * .12, sh + h * .05); ctx.lineTo(cx - h * .21, hip - h * .02);
-    ctx.moveTo(cx + h * .12, sh + h * .05); ctx.lineTo(cx + h * .21, hip - h * .02); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - h * .12, sh + h * .05); ctx.lineTo(cx - h * (.21 + cr * .06), hip - h * .02);
+    ctx.moveTo(cx + h * .12, sh + h * .05); ctx.lineTo(cx + h * (.21 + cr * .06), hip - h * .02);
+    ctx.stroke();
     ctx.fillStyle = rg(cx - hr * .3, sh - hr * 1.5, hr * 2.4, [[0, '#f3d9b6'], [.6, '#d8ac7e'], [1, '#9c6f47']]);
     ctx.beginPath(); ctx.arc(cx, sh - hr * .95, hr, 0, 6.2832); ctx.fill();
     ctx.fillStyle = '#2c2118';
@@ -1331,7 +1355,7 @@ window.addEventListener('message',function(e){
   }
 
   /* ---------------------------------------------------------------------
-     1. Динамометр / безмен
+     1. Динамометр / безмен — без изменений
      ------------------------------------------------------------------ */
   function sceneScale(u) {
     var p = P(), cx = W * .5, top = Math.max(22, HR * .05);
@@ -1362,7 +1386,7 @@ window.addEventListener('message',function(e){
     ctx.beginPath(); ctx.moveTo(wx + 3, py); ctx.lineTo(wx + ww - 3, py); ctx.stroke();
     var Fmax = p.k * p.lim;
     for (var i = 0; i <= 5; i++) {
-      var yy = sTop + (wh - 22) * i / 5, major = i % 1 === 0;
+      var yy = sTop + (wh - 22) * i / 5;
       ctx.strokeStyle = 'rgba(216,242,131,.55)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(wx + ww - 12, yy); ctx.lineTo(wx + ww - 3, yy); ctx.stroke();
       txt(ctx, String(Math.round(Fmax * i / 5)), wx + ww - 15, yy + 3, C.muted, 8, '600', 'right');
@@ -1404,21 +1428,24 @@ window.addEventListener('message',function(e){
   }
 
   /* ---------------------------------------------------------------------
-     2. Шариковая ручка в разрезе
+     2. Ручка: НЕПОДВИЖНЫЙ корпус, движется только кнопка и пружина
      ------------------------------------------------------------------ */
   function scenePen(u) {
     var p = P(), cy = HR * .52, hot = over();
-    var bx = W * .12, bw = W * .60, bh = Math.min(56, HR * .17);
-    var pressMax = Math.min(30, W * .06), press = u * pressMax;
+    var bw = Math.min(W * .60, 400), bx = W * .11, bh = Math.min(54, HR * .17);
     var by = cy - bh / 2;
-    env(HR - 16, 'rgba(22,40,28,.5)');
-    shadow(bx + bw / 2, by + bh + 16, bw * .5, 9, .45);
+    var pressMax = Math.min(26, bw * .07), press = u * pressMax;
 
+    env(HR - 16, 'rgba(22,40,28,.5)');
+    shadow(bx + bw / 2, by + bh + 16, bw * .52, 9, .45);
+
+    /* конус и шарик — неподвижны */
     ctx.fillStyle = lg(bx - 30, cy - 10, bx, cy + 10, [[0, '#c9d8cf'], [.45, '#7d9186'], [1, '#33443b']]);
     ctx.beginPath(); ctx.moveTo(bx, by + 5); ctx.lineTo(bx - 30, cy); ctx.lineTo(bx, by + bh - 5); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#d9e6dd'; ctx.beginPath(); ctx.arc(bx - 30, cy, 2.6, 0, 6.2832); ctx.fill();
 
+    /* корпус — неподвижен */
     rr(ctx, bx, by, bw, bh, bh * .34);
     ctx.fillStyle = lg(bx, by, bx, by + bh, [[0, '#2f5f5a'], [.14, '#4f9a90'], [.42, '#1f4a45'], [.86, '#0e2a27'], [1, '#173a35']]);
     ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1; ctx.stroke();
@@ -1427,58 +1454,77 @@ window.addEventListener('message',function(e){
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(bx + 4, by + bh * .74, bw - 8, bh * .12);
     ctx.restore();
 
+    /* клип — неподвижен */
     ctx.fillStyle = lg(bx + bw * .18, by - 12, bx + bw * .18, by + 4, [[0, '#d5e4da'], [1, '#5d7268']]);
     rr(ctx, bx + bw * .16, by - 11, bw * .22, 13, 5); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1; ctx.stroke();
 
-    var wx = bx + bw * .30, ww = bw * .44 - press, wy = by + bh * .20, wh = bh * .60;
-    rr(ctx, wx, wy, Math.max(20, ww), wh, 5); ctx.fillStyle = 'rgba(4,12,9,.9)'; ctx.fill();
+    /* окно разреза — ФИКСИРОВАННАЯ ширина */
+    var wx = bx + bw * .28, ww = bw * .44, wy = by + bh * .20, wh = bh * .60;
+    rr(ctx, wx, wy, ww, wh, 5); ctx.fillStyle = 'rgba(4,12,9,.92)'; ctx.fill();
     ctx.strokeStyle = 'rgba(216,242,131,.30)'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.strokeStyle = 'rgba(53,214,192,.55)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(bx + 6, cy); ctx.lineTo(wx + Math.max(20, ww) - 4, cy); ctx.stroke();
-    helix(wx + 6, cy, wx + Math.max(20, ww) - 6, cy, Math.min(11, wh * .40), 8, 2.7, hot);
-    ctx.save(); rr(ctx, wx, wy, Math.max(20, ww), wh, 5); ctx.clip();
+
+    /* стержень с чернилами — неподвижен */
+    ctx.strokeStyle = 'rgba(53,214,192,.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(bx + 6, cy + wh * .30); ctx.lineTo(wx + ww - 4, cy + wh * .30); ctx.stroke();
+
+    /* пружина: левый конец упёрт в буртик, правый едет вместе с толкателем */
+    var sLeft = wx + 8, sRightFull = wx + ww - 12, sRight = sRightFull - press;
+    ctx.fillStyle = '#33453b'; ctx.fillRect(sLeft - 4, wy + 3, 4, wh - 6);
+    helix(sLeft, cy - wh * .10, sRight, cy - wh * .10, Math.min(10, wh * .34), 8, 2.7, hot);
+
+    /* толкатель и шток — единственные подвижные детали внутри */
+    ctx.fillStyle = lg(sRight, wy, sRight + 8, wy, [[0, '#cfe0d6'], [1, '#4d6357']]);
+    rr(ctx, sRight, cy - wh * .10 - 8, 7, 16, 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = '#9fb3a6'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(sRight + 7, cy - wh * .10); ctx.lineTo(wx + ww + 6, cy - wh * .10); ctx.stroke();
+    ctx.save(); rr(ctx, wx, wy, ww, wh, 5); ctx.clip();
     ctx.fillStyle = lg(wx, wy, wx, wy + wh, [[0, 'rgba(255,255,255,.12)'], [.5, 'rgba(255,255,255,0)']]);
-    ctx.fillRect(wx, wy, Math.max(20, ww), wh); ctx.restore();
+    ctx.fillRect(wx, wy, ww, wh); ctx.restore();
 
-    var btnX = bx + bw - 46 - press;
-    metal(btnX, by + bh * .16, 42, bh * .68, 7, '#5c7f6d', true);
-    knurl(btnX + 5, by + bh * .22, 32, bh * .56, 6, 'rgba(0,0,0,.25)');
-    ctx.fillStyle = lg(bx + bw - 8 - press, by, bx + bw + 4 - press, by, [[0, '#3c5b4d'], [1, '#22392f']]);
-    rr(ctx, bx + bw - 8 - press, by + bh * .26, 12, bh * .48, 4); ctx.fill();
+    /* фиксированное кольцо корпуса справа */
+    metal(bx + bw - 14, by + bh * .18, 14, bh * .64, 4, '#3f5b4d', true);
 
-    var fx = btnX + 44;
-    ctx.fillStyle = rg(fx + 16, cy - 6, 40, [[0, '#f7dfc0'], [.45, '#e0b184'], [1, '#a9743f']]);
-    ctx.beginPath(); ctx.ellipse(fx + 18, cy, 24, bh * .46, 0, 0, 6.2832); ctx.fill();
+    /* кнопка выезжает из кольца и вдвигается на press */
+    var btnX = bx + bw - press;
+    metal(btnX, by + bh * .24, 32, bh * .52, 6, '#5c7f6d', true);
+    knurl(btnX + 4, by + bh * .30, 24, bh * .40, 6, 'rgba(0,0,0,.25)');
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(btnX + 3, by + bh * .28, 26, 2);
+
+    /* палец давит строго на торец кнопки */
+    var fx = btnX + 32;
+    ctx.fillStyle = rg(fx + 14, cy - 6, 42, [[0, '#f7dfc0'], [.45, '#e0b184'], [1, '#a9743f']]);
+    ctx.beginPath(); ctx.ellipse(fx + 20, cy, 25, bh * .48, 0, 0, 6.2832); ctx.fill();
     ctx.strokeStyle = 'rgba(90,52,20,.55)'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.35)';
-    ctx.beginPath(); ctx.ellipse(fx + 26, cy - bh * .16, 8, bh * .13, -.3, 0, 6.2832); ctx.fill();
-    ctx.fillStyle = 'rgba(246,228,208,.92)';
-    ctx.beginPath(); ctx.ellipse(fx + 30, cy + bh * .06, 8, bh * .20, .15, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.32)';
+    ctx.beginPath(); ctx.ellipse(fx + 28, cy - bh * .17, 8, bh * .13, -.3, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(248,234,216,.95)';
+    ctx.beginPath(); ctx.ellipse(fx + 33, cy + bh * .05, 8, bh * .21, .15, 0, 6.2832); ctx.fill();
     ctx.strokeStyle = 'rgba(150,105,60,.5)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.strokeStyle = 'rgba(140,95,50,.4)'; ctx.lineWidth = 1;
-    for (var i = 0; i < 3; i++) {
-      ctx.beginPath(); ctx.arc(fx + 6 + i * 5, cy, bh * .40, -0.7, 0.7); ctx.stroke();
-    }
+    for (var i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(fx + 8 + i * 5, cy, bh * .42, -0.7, 0.7); ctx.stroke(); }
 
-    HITS.push({ x: btnX - 8, y: by - 10, w: 96, h: bh + 20, axis: 'x', sign: -1, perPx: p.lim / Math.max(1, pressMax) });
-    if (S.vec) arrow(ctx, fx + 30, cy - bh * .78, fx + 30 - press - 16, cy - bh * .78, C.amber, 'F ' + fmt(force(), 1) + ' Н');
+    HITS.push({ x: btnX - 6, y: by - 10, w: 92, h: bh + 20, axis: 'x', sign: -1, perPx: p.lim / Math.max(1, pressMax) });
+    if (S.vec) arrow(ctx, fx + 30, cy - bh * .80, fx + 30 - press - 16, cy - bh * .80, C.amber, 'F ' + fmt(force(), 1) + ' Н');
     var d = xDisp();
     txt(ctx, 'ход кнопки ' + fmt(d.v, d.d) + ' ' + p.unit, bx, by - 20, C.flesh, 11, '700');
     txt(ctx, 'Разрез шариковой ручки', 14, HR - 10, C.dim, 10, '700');
   }
 
   /* ---------------------------------------------------------------------
-     3. Кистевой эспандер
+     3. Эспандер: кисть с пальцами поверх ручки
      ------------------------------------------------------------------ */
   function sceneGrip(u) {
     var p = P(), cx = W * .5, hot = over();
     var pivotY = Math.max(46, HR * .24), hh = Math.min(HR * .46, 176);
     var gapMax = Math.min(150, W * .34), close = gapMax * .55, gap = gapMax - u * close;
     var lx = cx - gap / 2, rx = cx + gap / 2, botY = pivotY + hh;
+    var gH = hh * .70, gY = pivotY + hh * .22;
     env(HR - 14, 'rgba(26,42,30,.5)');
     shadow(cx, botY + 14, gapMax * .7, 10, .45);
 
+    /* дуги рычагов */
     ctx.strokeStyle = '#4a5f54'; ctx.lineWidth = 9; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(lx, pivotY + 8); ctx.lineTo(lx, botY); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(rx, pivotY + 8); ctx.lineTo(rx, botY); ctx.stroke();
@@ -1486,9 +1532,17 @@ window.addEventListener('message',function(e){
     ctx.beginPath(); ctx.moveTo(lx - 2.4, pivotY + 12); ctx.lineTo(lx - 2.4, botY - 6); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(rx - 2.4, pivotY + 12); ctx.lineTo(rx - 2.4, botY - 6); ctx.stroke();
 
-    var gH = hh * .70, gY = pivotY + hh * .22;
+    /* ладони — за ручками */
     [[lx, -1], [rx, 1]].forEach(function (a) {
       var x = a[0], s = a[1];
+      ctx.fillStyle = rg(x + s * 30, gY + gH * .42, 54, [[0, '#f2d6b2'], [.5, '#d3a274'], [1, '#8f5f31']]);
+      ctx.beginPath(); ctx.ellipse(x + s * 32, gY + gH * .48, 22, gH * .44, 0, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(110,70,34,.5)'; ctx.lineWidth = 1.2; ctx.stroke();
+    });
+
+    /* резиновые ручки */
+    [[lx, -1], [rx, 1]].forEach(function (a) {
+      var x = a[0];
       rr(ctx, x - 11, gY, 22, gH, 10);
       ctx.fillStyle = lg(x - 11, gY, x + 11, gY, [[0, '#16261e'], [.3, '#33513f'], [.6, '#1d3227'], [1, '#0d1a14']]);
       ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.stroke();
@@ -1498,21 +1552,33 @@ window.addEventListener('message',function(e){
         ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(x - 10, gY + 14 + i * (gH - 28) / 4); ctx.lineTo(x + 10, gY + 14 + i * (gH - 28) / 4); ctx.stroke();
       }
-      ctx.fillStyle = rg(x + s * 26, gY + gH * .45, 40, [[0, '#f2d6b2'], [.5, '#d3a274'], [1, 'rgba(150,100,55,0)']]);
-      ctx.beginPath(); ctx.ellipse(x + s * 24, gY + gH * .45, 17, gH * .40, 0, 0, 6.2832); ctx.fill();
-      ctx.strokeStyle = 'rgba(120,78,40,.45)'; ctx.lineWidth = 1;
-      for (var j = 0; j < 4; j++) {
-        var yy = gY + gH * .22 + j * gH * .16;
-        ctx.beginPath(); ctx.moveTo(x + s * 12, yy); ctx.lineTo(x + s * 34, yy + 2); ctx.stroke();
+    });
+
+    /* пальцы поверх ручек */
+    [[lx, -1], [rx, 1]].forEach(function (a) {
+      var x = a[0], s = a[1];
+      var fw = Math.max(7, Math.min(11, gH * .085));
+      for (var i = 0; i < 4; i++) {
+        var yy = gY + gH * (.20 + i * .19);
+        var bend = 3 + u * 3.2 + i * .6;
+        finger(x + s * 34, yy, x - s * 13, yy + 2, fw, bend, true);
+      }
+      /* большой палец поперёк, сверху */
+      finger(x + s * 26, gY + gH * .06, x - s * 4, gY + gH * .26, fw * 1.25, -4 - u * 2, true);
+      ctx.strokeStyle = 'rgba(120,78,40,.35)'; ctx.lineWidth = 1;
+      for (var k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.arc(x + s * 34, gY + gH * (.26 + k * .19), fw * .7, -0.9, 0.9); ctx.stroke();
       }
     });
 
+    /* торсионная пружина в шарнире */
     ctx.strokeStyle = mix('#3d5348', '#ffffff', .18); ctx.lineWidth = 7;
     ctx.beginPath(); ctx.moveTo(lx, pivotY + 8); ctx.quadraticCurveTo(cx, pivotY - 16, rx, pivotY + 8); ctx.stroke();
-    var coils = 5, R = Math.min(17, gapMax * .13);
-    for (var c = 0; c < coils; c++) {
+    var R = Math.min(17, gapMax * .13);
+    for (var c = 0; c < 5; c++) {
       var rr2 = R - c * 2.4; if (rr2 < 3) break;
-      ctx.strokeStyle = hot ? mix('#a53a45', '#ffc2c6', c / coils) : mix('#3c5449', '#e2f2e8', c / coils);
+      ctx.strokeStyle = hot ? mix('#a53a45', '#ffc2c6', c / 5) : mix('#3c5449', '#e2f2e8', c / 5);
       ctx.lineWidth = 3.1;
       ctx.beginPath(); ctx.arc(cx, pivotY - 2, rr2, Math.PI * .15, Math.PI * 1.85); ctx.stroke();
     }
@@ -1520,25 +1586,34 @@ window.addEventListener('message',function(e){
     ctx.beginPath(); ctx.arc(cx, pivotY - 2, 4.4, 0, 6.2832); ctx.fill();
 
     var per = p.lim / Math.max(1, close / 2);
-    HITS.push({ x: lx - 26, y: pivotY, w: 52, h: hh + 12, axis: 'x', sign: 1, perPx: per });
-    HITS.push({ x: rx - 26, y: pivotY, w: 52, h: hh + 12, axis: 'x', sign: -1, perPx: per });
-    if (S.vec) arrow(ctx, rx + 52, pivotY + 4, rx + 52 - Math.min(56, force() * .34), pivotY + 4, C.amber, 'F ' + fmt(force(), 0) + ' Н');
+    HITS.push({ x: lx - 40, y: pivotY, w: 76, h: hh + 12, axis: 'x', sign: 1, perPx: per });
+    HITS.push({ x: rx - 36, y: pivotY, w: 76, h: hh + 12, axis: 'x', sign: -1, perPx: per });
+    if (S.vec) arrow(ctx, rx + 66, pivotY + 4, rx + 66 - Math.min(56, force() * .34), pivotY + 4, C.amber, 'F ' + fmt(force(), 0) + ' Н');
     var d = xDisp();
     txt(ctx, 'сжатие ' + fmt(d.v, d.d) + ' ' + p.unit, cx, Math.min(HR - 26, botY + 28), C.flesh, 11, '700', 'center');
     txt(ctx, 'Тренировка хвата', 14, HR - 10, C.dim, 10, '700');
   }
 
   /* ---------------------------------------------------------------------
-     4. Стойка подвески автомобиля
+     4. Подвеска: пружина не исчезает при полном сжатии
      ------------------------------------------------------------------ */
   function sceneCar(u) {
     var p = P(), cx = W * .52, hot = over();
     var roadY = HR - 40, wr = Math.min(36, W * .09);
-    var travel = Math.min(HR * .17, 84), comp = u * travel;
-    var wy = roadY - wr, strutNat = Math.min(HR * .32, 158);
-    var bodyY = wy - wr - strutNat + comp;
-    env(roadY, 'rgba(20,34,24,.6)');
+    var wy = roadY - wr;
+    var lowerY = wy - wr * .35;
+    var strutNat = Math.min(HR * .34, 170);
+    var travel = strutNat * .34;                 /* ход — только треть длины стойки */
+    var comp = u * travel;
+    var upperY = lowerY - strutNat + comp;
+    var bodyY = upperY - 10;
+    var seat = Math.min(18, strutNat * .12);
+    var lowerSeat = lowerY - seat * .45;
+    var upperSeat = upperY + seat * .55;
+    var springLen = Math.max(strutNat * .22, lowerSeat - upperSeat);
+    var bind = u > .85;
 
+    env(roadY, 'rgba(20,34,24,.6)');
     ctx.fillStyle = lg(0, roadY, 0, HR, [[0, '#2b3a30'], [1, '#141f18']]);
     ctx.fillRect(0, roadY, W, HR - roadY);
     ctx.strokeStyle = '#4d6b52'; ctx.lineWidth = 3;
@@ -1548,6 +1623,7 @@ window.addEventListener('message',function(e){
     ctx.fillStyle = 'rgba(168,210,74,.07)';
     for (var g = 0; g < 40; g++) { var gx = (g * 97) % W, gy = roadY + 4 + (g * 37) % Math.max(1, HR - roadY - 6); ctx.fillRect(gx, gy, 2, 1); }
 
+    /* кузов */
     var bodyW = Math.min(W * .56, 300);
     shadow(cx, bodyY + 26, bodyW * .5, 8, .4);
     rr(ctx, cx - bodyW / 2, bodyY - 30, bodyW, 34, 8);
@@ -1557,22 +1633,40 @@ window.addEventListener('message',function(e){
     txt(ctx, 'кузов', cx, bodyY - 10, '#e6dcff', 11, '700', 'center');
     screw(cx - bodyW / 2 + 14, bodyY - 13, 3); screw(cx + bodyW / 2 - 14, bodyY - 13, 3);
 
-    metal(cx - 22, bodyY + 2, 44, 12, 4, '#59705f', true);
-    var rodTop = bodyY + 14, rodBot = wy - wr * .55;
-    ctx.fillStyle = lg(cx - 5, 0, cx + 5, 0, [[0, '#5d7268'], [.35, '#e8f3ec'], [.6, '#9fb3a6'], [1, '#3b4c43']]);
-    ctx.fillRect(cx - 5, rodTop, 10, Math.max(8, rodBot - rodTop));
-    var cylTop = rodTop + Math.max(18, (rodBot - rodTop) * .42);
-    metal(cx - 13, cylTop, 26, Math.max(20, rodBot - cylTop + 12), 6, '#3f5348', false);
-    ctx.fillStyle = 'rgba(255,176,32,.75)';
-    rr(ctx, cx - 9, rodTop + 6, 18, 9, 3); ctx.fill();
-    helix(cx, rodTop + 20, cx, cylTop + 4, Math.min(24, W * .055), 7, 4.2, hot);
-    metal(cx - 26, cylTop + Math.max(20, rodBot - cylTop + 12) - 4, 52, 12, 4, '#4a5f52', true);
+    /* верхняя опора */
+    metal(cx - 24, upperY - 4, 48, 12, 4, '#59705f', true);
 
+    /* цилиндр амортизатора — фиксированной длины, снизу */
+    var cylH = strutNat * .40, cylTop = lowerY - cylH;
+    metal(cx - 13, cylTop, 26, cylH, 6, '#3f5348', false);
+    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - 13, cylTop + 6); ctx.lineTo(cx + 13, cylTop + 6); ctx.stroke();
+
+    /* шток — переменная длина, но всегда видимый */
+    var rodLen = Math.max(5, cylTop - upperY - 8);
+    ctx.fillStyle = lg(cx - 5, 0, cx + 5, 0, [[0, '#5d7268'], [.35, '#e8f3ec'], [.6, '#9fb3a6'], [1, '#3b4c43']]);
+    ctx.fillRect(cx - 5, upperY + 8, 10, rodLen);
+
+    /* отбойник: при сильном сжатии подходит к цилиндру */
+    var bumpH = Math.min(14, strutNat * .09);
+    ctx.fillStyle = bind ? '#ffb020' : '#2a3a30';
+    rr(ctx, cx - 9, upperY + 10, 18, bumpH, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1; ctx.stroke();
+
+    /* пружина между тарелками — витки сближаются, но не пропадают */
+    metal(cx - 22, upperSeat - 6, 44, 7, 3, '#5a7263', true);
+    metal(cx - 24, lowerSeat - 1, 48, 8, 3, '#4a5f52', true);
+    helix(cx, upperSeat, cx, upperSeat + springLen, Math.min(24, W * .055), 7, bind ? 4.6 : 4.2, hot || bind);
+    if (bind) txt(ctx, 'витки сомкнуты', cx + 34, upperSeat + springLen * .5, C.amber, 9, '700');
+
+    /* нижний рычаг */
+    metal(cx - 26, lowerY - 2, 52, 11, 4, '#4a5f52', true);
     ctx.strokeStyle = '#43584b'; ctx.lineWidth = 8; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(cx - 46, wy + wr * .35); ctx.lineTo(cx, wy); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(cx - 44, wy + wr * .32); ctx.lineTo(cx - 4, wy - 3); ctx.stroke();
 
+    /* колесо */
     shadow(cx, roadY + 2, wr * 1.1, 6, .55);
     ctx.fillStyle = rg(cx - wr * .3, wy - wr * .3, wr * 2, [[0, '#3a4a41'], [.55, '#1b2620'], [1, '#080f0c']]);
     ctx.beginPath(); ctx.arc(cx, wy, wr, 0, 6.2832); ctx.fill();
@@ -1610,44 +1704,44 @@ window.addEventListener('message',function(e){
   }
 
   /* ---------------------------------------------------------------------
-     5. Батут
+     5. Батут: ступни точно на полотне
      ------------------------------------------------------------------ */
   function sceneTramp(u) {
     var p = P(), cx = W * .5, hot = over();
-    var fy = HR * .44, span = Math.min(W * .74, 430), lx = cx - span / 2, rx = cx + span / 2;
+    var fy = HR * .42, span = Math.min(W * .74, 430), lx = cx - span / 2, rx = cx + span / 2;
     var sagMax = Math.min(HR * .20, 100), sag = u * sagMax;
     var legBot = HR - 22, ph = Math.min(96, HR * .24);
+    var matL = lx + span * .14, matR = rx - span * .14;
+
+    /* кромка полотна чуть опускается, середина — на всю величину прогиба */
+    var edgeY = fy + sag * .25;
+    var centerY = fy + sag;
+    var ctrlY = 2 * centerY - edgeY;      /* кривая проходит ровно через centerY */
+
     env(legBot, 'rgba(24,44,32,.5)');
     shadow(cx, legBot + 4, span * .55, 9, .45);
 
-    ctx.strokeStyle = '#54695c'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    /* ноги и рама */
     [[lx, -1], [rx, 1]].forEach(function (a) {
       var x = a[0], s = a[1];
       ctx.strokeStyle = lg(x - 6, fy, x + 6, fy, [[0, '#33453b'], [.4, '#8fa396'], [1, '#2a382f']]);
+      ctx.lineWidth = 7; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(x, fy); ctx.lineTo(x + s * 16, legBot); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x + s * 16, legBot); ctx.lineTo(x + s * 30, legBot); ctx.stroke();
       ctx.fillStyle = '#1b2620'; rr(ctx, x + s * 24 - 6, legBot - 3, 14, 6, 3); ctx.fill();
     });
 
-    var matL = lx + span * .14, matR = rx - span * .14, matY = fy + sag;
-    for (var i = 0; i <= 5; i++) {
-      var q = i / 5;
-      var axL = lx + (matL - lx) * q, ayL = fy + (matY - fy) * q * .55;
-      helix(lx, fy, matL, matY, 4.5, 4, 2.1, hot);
-      helix(rx, fy, matR, matY, 4.5, 4, 2.1, hot);
-      break;
-    }
-    for (var s2 = 0; s2 < 6; s2++) {
-      var tt = (s2 + .5) / 6;
-      var mx = matL + (matR - matL) * tt;
-      var my = fy + sag * (1 - Math.pow(2 * tt - 1, 2)) * .96;
-      var edgeX = tt < .5 ? lx : rx;
-      ctx.strokeStyle = 'rgba(160,178,168,.35)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(edgeX, fy); ctx.lineTo(mx, my); ctx.stroke();
+    /* пружины по периметру: тянутся вместе с кромкой */
+    for (var s3 = 0; s3 < 3; s3++) {
+      var off = (s3 - 1) * 5;
+      helix(lx + 2, fy + off, matL - 2, edgeY + off * .5, 4.2, 5, 2.0, hot);
+      helix(rx - 2, fy + off, matR + 2, edgeY + off * .5, 4.2, 5, 2.0, hot);
     }
 
+    /* рама и защитный мат */
     ctx.strokeStyle = lg(lx, fy - 6, lx, fy + 6, [[0, '#9fb3a6'], [.5, '#4f6357'], [1, '#26332c']]);
-    ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(lx, fy); ctx.lineTo(matL, fy); ctx.stroke();
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(lx, fy); ctx.lineTo(matL, fy); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(rx, fy); ctx.lineTo(matR, fy); ctx.stroke();
     ctx.fillStyle = '#1f4a45';
     rr(ctx, lx - 10, fy - 9, span * .16 + 14, 15, 6); ctx.fill();
@@ -1656,31 +1750,36 @@ window.addEventListener('message',function(e){
     rr(ctx, lx - 10, fy - 9, span * .16 + 14, 15, 6); ctx.stroke();
     rr(ctx, rx - span * .16 - 4, fy - 9, span * .16 + 14, 15, 6); ctx.stroke();
 
+    /* полотно */
     ctx.beginPath();
-    ctx.moveTo(matL, matY);
-    ctx.quadraticCurveTo(cx, fy + sag * 1.9, matR, matY);
-    ctx.lineTo(matR, matY + 5);
-    ctx.quadraticCurveTo(cx, fy + sag * 1.9 + 5, matL, matY + 5);
+    ctx.moveTo(matL, edgeY);
+    ctx.quadraticCurveTo(cx, ctrlY, matR, edgeY);
+    ctx.lineTo(matR, edgeY + 6);
+    ctx.quadraticCurveTo(cx, ctrlY + 6, matL, edgeY + 6);
     ctx.closePath();
-    ctx.fillStyle = lg(matL, matY, matR, matY + 8, [[0, '#2a3f36'], [.5, '#46604f'], [1, '#22332c']]);
+    ctx.fillStyle = lg(matL, edgeY, matR, centerY + 8, [[0, '#2a3f36'], [.5, '#46604f'], [1, '#22332c']]);
     ctx.fill();
     ctx.save(); ctx.clip();
     ctx.strokeStyle = 'rgba(168,210,74,.18)'; ctx.lineWidth = 1;
-    for (var wv = matL; wv < matR; wv += 7) { ctx.beginPath(); ctx.moveTo(wv, fy); ctx.lineTo(wv, HR); ctx.stroke(); }
-    for (var hv = 0; hv < 14; hv++) { var yy = fy + hv * 6; ctx.beginPath(); ctx.moveTo(matL, yy); ctx.lineTo(matR, yy); ctx.stroke(); }
+    for (var wv = matL; wv < matR; wv += 7) { ctx.beginPath(); ctx.moveTo(wv, fy - 20); ctx.lineTo(wv, HR); ctx.stroke(); }
+    for (var hv = 0; hv < 20; hv++) { var yy = fy - 20 + hv * 6; ctx.beginPath(); ctx.moveTo(matL, yy); ctx.lineTo(matR, yy); ctx.stroke(); }
     ctx.restore();
     ctx.strokeStyle = hot ? C.danger : C.amber; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(matL, matY); ctx.quadraticCurveTo(cx, fy + sag * 1.9, matR, matY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(matL, edgeY); ctx.quadraticCurveTo(cx, ctrlY, matR, edgeY); ctx.stroke();
 
-    var feetY = fy + sag * .95;
-    human(cx, feetY, ph, drag ? '#8bf0e2' : '#5f8f6a');
-    HITS.push({ x: cx - ph * .45, y: feetY - ph - 10, w: ph * .9, h: ph + 22, axis: 'y', sign: 1, perPx: p.lim / Math.max(1, sagMax * .95) });
+    /* человек: ступни ровно в середине кривой, колени подгибаются с прогибом */
+    var feetY = centerY;
+    var crouch = Math.min(1, u);
+    shadow(cx, feetY + 2, ph * (.26 + crouch * .06), ph * .05, .55);
+    human(cx, feetY, ph * (1 - crouch * .05), drag ? '#8bf0e2' : '#5f8f6a', crouch);
+
+    HITS.push({ x: cx - ph * .45, y: feetY - ph - 12, w: ph * .9, h: ph + 24, axis: 'y', sign: 1, perPx: p.lim / Math.max(1, sagMax) });
     if (S.vec) {
-      arrow(ctx, cx - ph * .62, feetY - ph * .5, cx - ph * .62, feetY - ph * .5 - Math.min(56, force() * .055), C.success, 'F ' + fmt(force(), 0) + ' Н');
-      arrow(ctx, cx + ph * .62, feetY - ph * .8, cx + ph * .62, feetY - ph * .8 + Math.min(52, p.load * .055), C.amber, 'вес');
+      arrow(ctx, cx - ph * .66, feetY - ph * .5, cx - ph * .66, feetY - ph * .5 - Math.min(56, force() * .055), C.success, 'F ' + fmt(force(), 0) + ' Н');
+      arrow(ctx, cx + ph * .66, feetY - ph * .8, cx + ph * .66, feetY - ph * .8 + Math.min(52, p.load * .055), C.amber, 'вес');
     }
     var d = xDisp();
-    txt(ctx, 'прогиб ' + fmt(d.v, d.d) + ' ' + p.unit, cx, Math.max(20, fy - 22), C.flesh, 11, '700', 'center');
+    txt(ctx, 'прогиб ' + fmt(d.v, d.d) + ' ' + p.unit, cx, Math.max(20, fy - 24), C.flesh, 11, '700', 'center');
     txt(ctx, 'Прыжок на батуте', 14, HR - 10, C.dim, 10, '700');
   }
 
@@ -1702,24 +1801,28 @@ window.addEventListener('message',function(e){
   };
 
   var bar = document.querySelector('.bar'), modesEl = bar.querySelector('.modes');
-  var realWrap = document.createElement('div'); realWrap.className = 'modes';
-  var realBtn = document.createElement('button');
-  realBtn.id = 'mReal'; realBtn.type = 'button'; realBtn.textContent = 'Реалистично';
-  realBtn.setAttribute('aria-pressed', 'false');
-  realBtn.title = 'Подробная отрисовка реального объекта';
-  realWrap.appendChild(realBtn);
-  modesEl.parentNode.insertBefore(realWrap, modesEl.nextSibling);
+  var realWrap = document.getElementById('mRealWrap');
+  if (!realWrap) {
+    realWrap = document.createElement('div'); realWrap.className = 'modes'; realWrap.id = 'mRealWrap';
+    var realBtn = document.createElement('button');
+    realBtn.id = 'mReal'; realBtn.type = 'button'; realBtn.textContent = 'Реалистично';
+    realBtn.setAttribute('aria-pressed', 'false');
+    realBtn.title = 'Подробная отрисовка реального объекта';
+    realWrap.appendChild(realBtn);
+    modesEl.parentNode.insertBefore(realWrap, modesEl.nextSibling);
+  }
+  var btnEl = document.getElementById('mReal');
 
   function paintRealBtn() {
-    realBtn.classList.toggle('on', REAL.on);
-    realBtn.setAttribute('aria-pressed', String(REAL.on));
+    btnEl.classList.toggle('on', REAL.on);
+    btnEl.setAttribute('aria-pressed', String(REAL.on));
   }
-  realBtn.addEventListener('click', function () {
+  btnEl.onclick = function () {
     REAL.on = !REAL.on;
     if (REAL.on) S.mode = 'life';
     sync(); paintRealBtn(); act('realistic', REAL.on);
     if (REAL.on) showEvent('life', true);
-  });
+  };
 
   render = function () {
     _renderOld();
@@ -1748,7 +1851,7 @@ window.addEventListener('message',function(e){
   };
 
   paintRealBtn();
-})();  
+})();
 buildPresets();resize();sync();paintReadouts();requestAnimationFrame(loop);
 setTimeout(function(){showEvent('welcome',true);},500);
 send({type:'ready',seed:SEED,api:['reset','getState','setState','pause','step','explain'],presets:PRESETS.map(function(p){return p.id;})});
